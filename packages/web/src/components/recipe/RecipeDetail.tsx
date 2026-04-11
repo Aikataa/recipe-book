@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { ArrowLeft, Clock, ChefHat, Trash2, Edit } from "lucide-react";
 import { Link, useParams, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   Card,
   CardContent,
@@ -30,14 +31,6 @@ type Recipe = {
   created_at: string;
 };
 
-const categoryLabels = {
-  breakfast: "Breakfast",
-  lunch: "Lunch",
-  dinner: "Dinner",
-  dessert: "Dessert",
-  snack: "Snack",
-};
-
 const difficultyColors = {
   easy: "success" as const,
   medium: "warning" as const,
@@ -45,6 +38,7 @@ const difficultyColors = {
 };
 
 export function RecipeDetail({ recipeId: propId }: { recipeId?: string }) {
+  const { t } = useTranslation();
   const { id: urlId } = useParams();
   const navigate = useNavigate();
   const { isAdmin, loading: authLoading } = useAuth();
@@ -56,9 +50,23 @@ export function RecipeDetail({ recipeId: propId }: { recipeId?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const categoryLabels = {
+    breakfast: t("filters.breakfast"),
+    lunch: t("filters.lunch"),
+    dinner: t("filters.dinner"),
+    dessert: t("filters.dessert"),
+    snack: t("filters.snack"),
+  };
+
+  const difficultyLabels = {
+    easy: t("filters.easy"),
+    medium: t("filters.medium"),
+    hard: t("filters.hard"),
+  };
+
   const fetchRecipe = async () => {
     if (!recipeId) {
-      setError("No recipe ID provided");
+      setError(t("recipe.noIdProvided"));
       setLoading(false);
       return;
     }
@@ -87,7 +95,7 @@ export function RecipeDetail({ recipeId: propId }: { recipeId?: string }) {
       setRecipe(data);
     } catch (err) {
       console.error("Fetch error:", err);
-      setError("Failed to load recipe");
+      setError(t("recipe.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -156,19 +164,19 @@ export function RecipeDetail({ recipeId: propId }: { recipeId?: string }) {
           await fetchRecipe();
         } else {
           console.error("RecipeDetail: Update failed. RLS policy might be blocking this change.");
-          alert("Update failed: No rows were modified. Please check your Supabase RLS policies to ensure admins have 'UPDATE' permissions on the recipes table.");
+          alert(t("recipe.updateFailedPolicy"));
         }
       } else {
         throw new Error(responseText || "Failed to update");
       }
     } catch (err) {
       console.error("Failed to update recipe:", err);
-      alert("Error: " + (err instanceof Error ? err.message : String(err)));
+      alert(t("recipe.updateError") + (err instanceof Error ? err.message : String(err)));
     }
   };
 
   const handleDelete = async () => {
-    if (!confirm("Are you sure you want to delete this recipe?")) return;
+    if (!confirm(t("recipe.deleteConfirm"))) return;
 
     setDeleting(true);
     try {
@@ -195,7 +203,7 @@ export function RecipeDetail({ recipeId: propId }: { recipeId?: string }) {
       navigate("/");
     } catch (err) {
       console.error("Failed to delete recipe:", err);
-      alert("Failed to delete recipe");
+      alert(t("recipe.deleteFailed"));
     } finally {
       setDeleting(false);
     }
@@ -220,16 +228,16 @@ export function RecipeDetail({ recipeId: propId }: { recipeId?: string }) {
           className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 transition-colors cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to recipes
+          {t("common.back")}
         </Link>
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-lg text-muted-foreground">{error || "Recipe not found"}</p>
+            <p className="text-lg text-muted-foreground">{error || t("recipe.notFound")}</p>
             <Link
               to="/"
               className="text-primary hover:underline mt-4 inline-block cursor-pointer"
             >
-              Go back home
+              {t("common.back")}
             </Link>
           </CardContent>
         </Card>
@@ -244,7 +252,7 @@ export function RecipeDetail({ recipeId: propId }: { recipeId?: string }) {
         className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 transition-colors cursor-pointer"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to recipes
+        {t("common.back")}
       </Link>
 
       {recipe.imageUrl && (
@@ -262,24 +270,24 @@ export function RecipeDetail({ recipeId: propId }: { recipeId?: string }) {
           {categoryLabels[recipe.category]}
         </Badge>
         <Badge variant={difficultyColors[recipe.difficulty]}>
-          {recipe.difficulty.charAt(0).toUpperCase() + recipe.difficulty.slice(1)}
+          {difficultyLabels[recipe.difficulty]}
         </Badge>
         <Badge variant="outline" className="flex items-center gap-1">
           <Clock className="h-3 w-3" />
-          {recipe.cookingTime} min
+          {recipe.cookingTime} {t("recipe.minutes")}
         </Badge>
       </div>
 
-      <div className="flex items-center justify-between gap-4 mb-4">
-        <h1 className="text-4xl font-bold tracking-tight">{recipe.title}</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{recipe.title}</h1>
         {authLoading ? (
            <div className="h-10 w-24 animate-pulse bg-muted rounded-md" />
         ) : isAdmin ? (
-          <div className="flex gap-2">
+          <div className="flex gap-2 self-end sm:self-auto">
             <AddRecipeForm
               onSubmit={handleUpdate}
               initialData={recipe}
-              titleOverride="Edit Recipe"
+              titleOverride={t("recipe.editRecipe")}
               trigger={
                 <Button variant="outline" size="icon" className="h-10 w-10">
                   <Edit className="h-5 w-5" />
@@ -308,7 +316,7 @@ export function RecipeDetail({ recipeId: propId }: { recipeId?: string }) {
           <CardHeader className="pb-3">
             <h2 className="text-lg font-semibold flex items-center gap-2">
               <ChefHat className="h-5 w-5" />
-              Ingredients
+              {t("recipe.ingredients")}
             </h2>
           </CardHeader>
           <CardContent>
@@ -330,7 +338,7 @@ export function RecipeDetail({ recipeId: propId }: { recipeId?: string }) {
 
         <Card className="md:col-span-2">
           <CardHeader className="pb-3">
-            <h2 className="text-lg font-semibold">Instructions</h2>
+            <h2 className="text-lg font-semibold">{t("recipe.instructions")}</h2>
           </CardHeader>
           <CardContent>
             <ol className="space-y-4">

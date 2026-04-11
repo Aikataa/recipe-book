@@ -4,6 +4,7 @@ import { RecipeList } from "./components/RecipeList";
 import { RecipeDetail } from "./components/recipe/RecipeDetail";
 import { AuthHeader } from "./components/AuthHeader";
 import { AuthProvider } from "./context/AuthContext";
+import "./i18n";
 import "./styles/globals.css";
 
 const Layout = ({ children }: { children: React.ReactNode }) => (

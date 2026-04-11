@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Plus, X, ImageIcon, GripVertical } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import {
   DndContext,
   closestCenter,
@@ -103,6 +104,7 @@ function SortableInstruction({ id, index, step, onRemove }: SortableInstructionP
 }
 
 export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }: AddRecipeFormProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -158,21 +160,6 @@ export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }:
         return arrayMove(items, oldIndex, newIndex);
       });
     }
-  };
-
-  const resetForm = () => {
-    setTitle("");
-    setDescription("");
-    setImageFile(null);
-    setImagePreview(null);
-    setCategory("dinner");
-    setCookingTime("");
-    setDifficulty("medium");
-    setIngredients([]);
-    setIngredientName("");
-    setIngredientQuantity("");
-    setInstructionInput("");
-    setInstructions([]);
   };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -257,13 +244,13 @@ export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }:
         {trigger || (
           <Button>
             <Plus className="h-4 w-4 mr-2" />
-            Add Recipe
+            {t("recipe.addRecipe")}
           </Button>
         )}
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{titleOverride || "Add New Recipe"}</DialogTitle>
+          <DialogTitle>{titleOverride || t("recipe.addRecipe")}</DialogTitle>
           <DialogDescription className="sr-only">
             Fill out the form below to {titleOverride ? "update the" : "create a new"} recipe.
           </DialogDescription>
@@ -272,33 +259,33 @@ export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }:
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="space-y-2">
             <label htmlFor="title" className="text-sm font-medium">
-              Title *
+              {t("recipe.titleRequired")}
             </label>
             <Input
               id="title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Recipe name"
+              placeholder={t("recipe.recipeNamePlaceholder")}
               required
             />
           </div>
 
           <div className="space-y-2">
             <label htmlFor="description" className="text-sm font-medium">
-              Description
+              {t("recipe.description")}
             </label>
             <textarea
               id="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Brief description of the recipe"
+              placeholder={t("recipe.recipeDescriptionPlaceholder")}
               className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               rows={3}
             />
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium">Photo</label>
+            <label className="text-sm font-medium">{t("recipe.photo")}</label>
             <input
               ref={fileInputRef}
               type="file"
@@ -332,9 +319,9 @@ export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }:
                 <div className="flex flex-col items-center justify-center pt-5 pb-6">
                   <ImageIcon className="h-12 w-12 text-muted-foreground mb-2" />
                   <p className="mb-2 text-sm text-muted-foreground">
-                    <span className="font-semibold">Click to upload</span> or drag and drop
+                    <span className="font-semibold">{t("recipe.clickToUpload")}</span>{t("recipe.orDragAndDrop")}
                   </p>
-                  <p className="text-xs text-muted-foreground">PNG, JPG, GIF up to 10MB</p>
+                  <p className="text-xs text-muted-foreground">{t("recipe.imageLimits")}</p>
                 </div>
               </label>
             )}
@@ -343,7 +330,7 @@ export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }:
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
               <label htmlFor="category" className="text-sm font-medium">
-                Category
+                {t("filters.category")}
               </label>
               <select
                 id="category"
@@ -351,23 +338,23 @@ export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }:
                 onChange={(e) => setCategory(e.target.value as NewRecipe["category"])}
                 className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
               >
-                <option value="breakfast">Breakfast</option>
-                <option value="lunch">Lunch</option>
-                <option value="dinner">Dinner</option>
-                <option value="dessert">Dessert</option>
-                <option value="snack">Snack</option>
+                <option value="breakfast">{t("filters.breakfast")}</option>
+                <option value="lunch">{t("filters.lunch")}</option>
+                <option value="dinner">{t("filters.dinner")}</option>
+                <option value="dessert">{t("filters.dessert")}</option>
+                <option value="snack">{t("filters.snack")}</option>
               </select>
             </div>
 
             <div className="space-y-2">
               <label htmlFor="cookingTime" className="text-sm font-medium">
-                Cooking Time (min) *
+                {t("recipe.cookingTimeRequired")}
               </label>
               <Input
                 id="cookingTime"
                 value={cookingTime}
                 onChange={(e) => setCookingTime(e.target.value)}
-                placeholder="30"
+                placeholder={t("recipe.cookingTimePlaceholder")}
                 type="number"
                 min="1"
                 required
@@ -376,7 +363,7 @@ export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }:
 
             <div className="space-y-2">
               <label htmlFor="difficulty" className="text-sm font-medium">
-                Difficulty
+                {t("filters.difficulty")}
               </label>
               <select
                 id="difficulty"
@@ -384,26 +371,26 @@ export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }:
                 onChange={(e) => setDifficulty(e.target.value as NewRecipe["difficulty"])}
                 className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
               >
-                <option value="easy">Easy</option>
-                <option value="medium">Medium</option>
-                <option value="hard">Hard</option>
+                <option value="easy">{t("filters.easy")}</option>
+                <option value="medium">{t("filters.medium")}</option>
+                <option value="hard">{t("filters.hard")}</option>
               </select>
             </div>
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium">Ingredients</label>
+            <label className="text-sm font-medium">{t("recipe.ingredients")}</label>
             <div className="flex gap-2">
               <Input
                 value={ingredientQuantity}
                 onChange={(e) => setIngredientQuantity(e.target.value)}
-                placeholder="Qty (e.g., 2 cups)"
+                placeholder={t("recipe.quantityPlaceholder")}
                 className="w-32"
               />
               <Input
                 value={ingredientName}
                 onChange={(e) => setIngredientName(e.target.value)}
-                placeholder="Ingredient name"
+                placeholder={t("recipe.ingredientPlaceholder")}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -412,7 +399,7 @@ export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }:
                 }}
               />
               <Button type="button" variant="outline" onClick={handleAddIngredient}>
-                Add
+                {t("recipe.add")}
               </Button>
             </div>
             {ingredients.length > 0 && (
@@ -437,12 +424,12 @@ export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }:
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium">Instructions</label>
+            <label className="text-sm font-medium">{t("recipe.instructions")}</label>
             <div className="flex gap-2">
               <Input
                 value={instructionInput}
                 onChange={(e) => setInstructionInput(e.target.value)}
-                placeholder="Add step"
+                placeholder={t("recipe.addStepPlaceholder")}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -451,7 +438,7 @@ export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }:
                 }}
               />
               <Button type="button" variant="outline" onClick={handleAddInstruction}>
-                Add
+                {t("recipe.add")}
               </Button>
             </div>
             {instructions.length > 0 && (
@@ -487,10 +474,10 @@ export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }:
               variant="outline"
               onClick={() => setOpen(false)}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={!isValid || isSubmitting}>
-              {isSubmitting ? "Uploading..." : "Save Recipe"}
+              {isSubmitting ? t("recipe.uploading") : t("recipe.saveRecipe")}
             </Button>
           </div>
         </form>

@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
 interface PaginationProps {
@@ -12,6 +13,7 @@ export function Pagination({
   totalPages,
   onPageChange,
 }: PaginationProps) {
+  const { t } = useTranslation();
   if (totalPages <= 1) return null;
 
   const canGoPrev = currentPage > 1;
@@ -26,11 +28,11 @@ export function Pagination({
         disabled={!canGoPrev}
       >
         <ChevronLeft className="h-4 w-4 mr-1" />
-        Previous
+        {t("common.previous")}
       </Button>
 
       <span className="text-sm text-muted-foreground px-4">
-        Page {currentPage} of {totalPages}
+        {t("common.pageOf", { current: currentPage, total: totalPages })}
       </span>
 
       <Button
@@ -39,7 +41,7 @@ export function Pagination({
         onClick={() => onPageChange(currentPage + 1)}
         disabled={!canGoNext}
       >
-        Next
+        {t("common.next")}
         <ChevronRight className="h-4 w-4 ml-1" />
       </Button>
     </div>

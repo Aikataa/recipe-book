@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { RecipeCard } from "./RecipeCard";
 
 type Ingredient = {
@@ -23,11 +24,13 @@ interface RecipeGridProps {
 }
 
 export function RecipeGrid({ recipes }: RecipeGridProps) {
+  const { t } = useTranslation();
+
   if (recipes.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        <p className="text-lg">No recipes found</p>
-        <p className="text-sm">Try adjusting your filters or search terms</p>
+        <p className="text-lg">{t("common.noRecipesFound")}</p>
+        <p className="text-sm">{t("common.tryAdjustingFilters")}</p>
       </div>
     );
   }

@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 interface MultiSelectProps {
@@ -16,6 +17,7 @@ export function MultiSelect({
   onChange,
   placeholder = "Select...",
 }: MultiSelectProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = React.useState(false);
 
   const handleSelect = (value: string) => {
@@ -49,7 +51,7 @@ export function MultiSelect({
             <div className="flex items-center gap-1 overflow-hidden">
               {selected.length > 0 ? (
                 <span className="text-foreground font-medium">
-                  {selected.length} selected
+                  {t("common.selectedCount", { count: selected.length })}
                 </span>
               ) : (
                 <span className="text-muted-foreground">{placeholder}</span>
@@ -65,7 +67,7 @@ export function MultiSelect({
               type="button"
               onClick={handleClear}
               className="absolute right-7 top-1/2 -translate-y-1/2 p-1 hover:bg-accent rounded-md transition-colors z-10 cursor-pointer flex items-center justify-center"
-              title="Clear all"
+              title={t("common.clearAll")}
             >
               <X className="h-3.5 w-3.5 opacity-50 hover:opacity-100" />
             </button>
@@ -80,7 +82,7 @@ export function MultiSelect({
               <SelectPrimitive.Viewport className="p-1">
                 {options.length === 0 ? (
                   <div className="py-1.5 px-2 text-sm text-muted-foreground">
-                    No ingredients available
+                    {t("common.noIngredientsAvailable")}
                   </div>
                 ) : (
                   options.map((option) => {

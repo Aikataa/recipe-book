@@ -1,5 +1,6 @@
 import { Clock, ChefHat } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   Card,
   CardContent,
@@ -32,15 +33,23 @@ const difficultyColors = {
   hard: "destructive" as const,
 };
 
-const categoryLabels = {
-  breakfast: "Breakfast",
-  lunch: "Lunch",
-  dinner: "Dinner",
-  dessert: "Dessert",
-  snack: "Snack",
-};
-
 export function RecipeCard({ recipe }: { recipe: Recipe }) {
+  const { t } = useTranslation();
+
+  const categoryLabels = {
+    breakfast: t("filters.breakfast"),
+    lunch: t("filters.lunch"),
+    dinner: t("filters.dinner"),
+    dessert: t("filters.dessert"),
+    snack: t("filters.snack"),
+  };
+
+  const difficultyLabels = {
+    easy: t("filters.easy"),
+    medium: t("filters.medium"),
+    hard: t("filters.hard"),
+  };
+
   return (
     <Link to={`/recipe/${recipe.id}`} className="block h-full group">
       <Card className="overflow-hidden flex flex-col h-full hover:shadow-lg transition-shadow cursor-pointer">
@@ -55,7 +64,7 @@ export function RecipeCard({ recipe }: { recipe: Recipe }) {
           <div className="flex gap-2 flex-wrap">
             <Badge variant="secondary">{categoryLabels[recipe.category]}</Badge>
             <Badge variant={difficultyColors[recipe.difficulty]}>
-              {recipe.difficulty.charAt(0).toUpperCase() + recipe.difficulty.slice(1)}
+              {difficultyLabels[recipe.difficulty]}
             </Badge>
           </div>
           <h3 className="font-semibold text-lg leading-tight pt-2 line-clamp-2">
@@ -70,11 +79,11 @@ export function RecipeCard({ recipe }: { recipe: Recipe }) {
         <CardFooter className="pt-0 gap-4 text-sm text-muted-foreground">
           <span className="flex items-center gap-1">
             <Clock className="h-4 w-4" />
-            {recipe.cookingTime} min
+            {recipe.cookingTime} {t("recipe.minutes")}
           </span>
           <span className="flex items-center gap-1">
             <ChefHat className="h-4 w-4" />
-            {recipe.ingredients.length} ingredients
+            {recipe.ingredients.length} {t("recipe.ingredients").toLowerCase()}
           </span>
         </CardFooter>
       </Card>

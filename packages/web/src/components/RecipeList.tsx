@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useRecipes } from "@/hooks/useRecipes";
 import {
   RecipeFilters,
@@ -18,6 +19,7 @@ type CookingTimeFilter = "all" | "under-15" | "15-30" | "30-60" | "over-60";
 type SortOption = "name-asc" | "name-desc" | "newest" | "oldest" | "time-asc" | "time-desc";
 
 export function RecipeList() {
+  const { t } = useTranslation();
   const { isAdmin, loading: authLoading } = useAuth();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<Category | "all">("all");
@@ -136,27 +138,30 @@ export function RecipeList() {
           <div className="text-center py-12">
             <p className="text-lg text-destructive mb-4">{error}</p>
             <Button variant="outline" onClick={() => window.location.reload()}>
-              Retry
+              {t("common.retry")}
             </Button>
           </div>
         ) : recipes.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-lg text-muted-foreground mb-4">
-              {hasActiveFilters ? "No recipes match your filters" : "No recipes yet"}
+              {hasActiveFilters ? t("common.noRecipesFound") : t("common.noRecipesYet")}
             </p>
             {hasActiveFilters ? (
               <Button variant="outline" onClick={handleClearFilters}>
-                Clear Filters
+                {t("common.clearAll")}
               </Button>
             ) : !authLoading && isAdmin ? (
-              <AddRecipeForm onSubmit={handleAddRecipe}>
-                <Button variant="outline">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Your First Recipe
-                </Button>
-              </AddRecipeForm>
+              <AddRecipeForm
+                onSubmit={handleAddRecipe}
+                trigger={
+                  <Button variant="outline">
+                    <Plus className="h-4 w-4 mr-2" />
+                    {t("common.addFirstRecipe")}
+                  </Button>
+                }
+              />
             ) : !authLoading ? (
-              <p className="text-sm text-muted-foreground">Log in as admin to add recipes</p>
+              <p className="text-sm text-muted-foreground">{t("common.adminAddNotice")}</p>
             ) : null}
           </div>
         ) : (
