@@ -77,24 +77,43 @@ export function useRecipes({
     setLoading(true);
     setError(null);
 
+    const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL;
+    const supabaseKey = import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
     try {
-      const { data, error } = await supabase.from("recipes").select("*");
+      const response = await fetch(`${supabaseUrl}/rest/v1/recipes?select=*`, {
+        headers: {
+          'apikey': supabaseKey,
+          'Authorization': `Bearer ${supabaseKey}`,
+          'Cache-Control': 'no-cache',
+          'Pragma': 'no-cache'
+        }
+      });
 
-      if (error) throw error;
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || "Failed to fetch recipes");
+      }
 
-      const recipes: Recipe[] = (data || []).sort((a, b) => 
+      const data = await response.json();
+      
+      const recipes: Recipe[] = (data || []).map((r: any) => ({
+        ...r,
+        ingredients: Array.isArray(r.ingredients) ? r.ingredients : []
+      })).sort((a: any, b: any) => 
         new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
+      
       setAllRecipes(recipes);
-    } catch (err) {
-      console.error("Failed to fetch recipes:", err);
-      setError("Failed to load recipes");
+    } catch (err: any) {
+      setError(err.message || "Failed to load recipes");
       setAllRecipes([]);
     } finally {
       setLoading(false);
       setHasInitiallyLoaded(true);
     }
   }, []);
+
 
   useEffect(() => {
     fetchRecipes();

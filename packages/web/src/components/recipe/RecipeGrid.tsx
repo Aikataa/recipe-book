@@ -20,10 +20,9 @@ type Recipe = {
 
 interface RecipeGridProps {
   recipes: Recipe[];
-  onRecipeClick?: (id: string) => void;
 }
 
-export function RecipeGrid({ recipes, onRecipeClick }: RecipeGridProps) {
+export function RecipeGrid({ recipes }: RecipeGridProps) {
   if (recipes.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
@@ -39,7 +38,6 @@ export function RecipeGrid({ recipes, onRecipeClick }: RecipeGridProps) {
         <RecipeCard
           key={recipe.id}
           recipe={recipe}
-          onClick={() => onRecipeClick?.(recipe.id)}
         />
       ))}
     </div>

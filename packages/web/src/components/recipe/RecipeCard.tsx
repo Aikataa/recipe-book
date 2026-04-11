@@ -1,4 +1,5 @@
 import { Clock, ChefHat } from "lucide-react";
+import { Link } from "react-router-dom";
 import {
   Card,
   CardContent,
@@ -25,11 +26,6 @@ type Recipe = {
   created_at: string;
 };
 
-interface RecipeCardProps {
-  recipe: Recipe;
-  onClick?: () => void;
-}
-
 const difficultyColors = {
   easy: "success" as const,
   medium: "warning" as const,
@@ -44,10 +40,10 @@ const categoryLabels = {
   snack: "Snack",
 };
 
-export function RecipeCard({ recipe, onClick }: RecipeCardProps) {
+export function RecipeCard({ recipe }: { recipe: Recipe }) {
   return (
-    <div onClick={onClick} className="cursor-pointer">
-      <Card className="overflow-hidden flex flex-col h-full hover:shadow-lg transition-shadow">
+    <Link to={`/recipe/${recipe.id}`} className="block h-full group">
+      <Card className="overflow-hidden flex flex-col h-full hover:shadow-lg transition-shadow cursor-pointer">
         <div className="aspect-[4/3] w-full overflow-hidden bg-muted">
           <img
             src={recipe.imageUrl || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"}
@@ -82,6 +78,6 @@ export function RecipeCard({ recipe, onClick }: RecipeCardProps) {
           </span>
         </CardFooter>
       </Card>
-    </div>
+    </Link>
   );
 }

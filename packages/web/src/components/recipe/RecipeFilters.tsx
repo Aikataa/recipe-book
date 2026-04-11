@@ -55,36 +55,38 @@ export function RecipeFilters({
 }: RecipeFiltersProps) {
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search recipes..."
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+      <div className="relative flex-1">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          placeholder="Search recipes..."
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+          className="pl-9"
+        />
+      </div>
+
+      <Separator />
+
+      <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm text-muted-foreground hidden sm:inline">
-            Filters
-          </span>
+          <span className="text-sm font-medium">Filters</span>
           {hasActiveFilters && (
             <Button
               variant="ghost"
               size="sm"
               onClick={onClearFilters}
-              className="h-8 px-2"
+              className="h-8 px-2 text-muted-foreground hover:text-foreground"
             >
               <X className="h-4 w-4 mr-1" />
-              Clear
+              Clear all
             </Button>
           )}
         </div>
+        <p className="text-sm text-muted-foreground">
+          {totalResults} {totalResults === 1 ? "recipe" : "recipes"} found
+        </p>
       </div>
-
-      <Separator />
 
       <div className="flex flex-wrap gap-3">
         <Select
@@ -135,7 +137,7 @@ export function RecipeFilters({
           </SelectContent>
         </Select>
 
-        <div className="w-[200px]">
+        <div className="flex-1 min-w-[200px]">
           <MultiSelect
             options={availableIngredients}
             selected={selectedIngredients}
@@ -161,10 +163,6 @@ export function RecipeFilters({
           </SelectContent>
         </Select>
       </div>
-
-      <p className="text-sm text-muted-foreground">
-        {totalResults} {totalResults === 1 ? "recipe" : "recipes"} found
-      </p>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Clock, ChefHat, Trash2 } from "lucide-react";
+import { ArrowLeft, Clock, ChefHat, Trash2, Edit } from "lucide-react";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import {
   Card,
   CardContent,
@@ -7,8 +8,9 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AddRecipeForm, type NewRecipe } from "./AddRecipeForm";
 import { supabase } from "@/lib/supabase";
-import type { User } from "@supabase/supabase-js";
+import { useAuth } from "@/context/AuthContext";
 
 type Ingredient = {
   name: string;
@@ -28,12 +30,6 @@ type Recipe = {
   created_at: string;
 };
 
-interface RecipeDetailProps {
-  recipeId: string;
-  onBack: () => void;
-  onDeleted: () => void;
-}
-
 const categoryLabels = {
   breakfast: "Breakfast",
   lunch: "Lunch",
@@ -48,51 +44,128 @@ const difficultyColors = {
   hard: "destructive" as const,
 };
 
-export function RecipeDetail({ recipeId, onBack, onDeleted }: RecipeDetailProps) {
+export function RecipeDetail({ recipeId: propId }: { recipeId?: string }) {
+  const { id: urlId } = useParams();
+  const navigate = useNavigate();
+  const { isAdmin, loading: authLoading } = useAuth();
+  
+  const recipeId = propId || urlId;
+
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
+
+  const fetchRecipe = async () => {
+    if (!recipeId) {
+      setError("No recipe ID provided");
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+
+    const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL;
+    const supabaseKey = import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+    try {
+      // Use direct fetch for stability with standard cache-control headers
+      const response = await fetch(`${supabaseUrl}/rest/v1/recipes?id=eq.${recipeId}&select=*`, {
+        headers: {
+          'apikey': supabaseKey,
+          'Authorization': `Bearer ${supabaseKey}`,
+          'Accept': 'application/vnd.pgrst.object+json',
+          'Cache-Control': 'no-cache',
+          'Pragma': 'no-cache',
+          'If-Modified-Since': '0' // Additional cache-busting for some proxies
+        }
+      });
+
+      if (!response.ok) throw new Error("Failed to fetch recipe");
+
+      const data = await response.json();
+      setRecipe(data);
+    } catch (err) {
+      console.error("Fetch error:", err);
+      setError("Failed to load recipe");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    async function fetchRecipe() {
-      setLoading(true);
-      setError(null);
-
-      try {
-        const { data, error } = await supabase
-          .from("recipes")
-          .select("*")
-          .eq("id", recipeId)
-          .single();
-
-        if (error) throw error;
-        setRecipe(data);
-      } catch (err) {
-        setError("Failed to load recipe");
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    async function checkAuth() {
-      const { data: { session } } = await supabase.auth.getSession();
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("role")
-          .eq("id", session.user.id)
-          .single();
-        setIsAdmin(profile?.role === "admin");
-      }
-    }
-
     fetchRecipe();
-    checkAuth();
   }, [recipeId]);
+
+  const handleUpdate = async (updatedRecipe: NewRecipe, imageFile: File | null) => {
+    try {
+      console.log("RecipeDetail: Starting update process...", { recipeId });
+      
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("No active session found.");
+
+      let imageUrl = updatedRecipe.imageUrl;
+
+      if (imageFile) {
+        console.log("RecipeDetail: Uploading new image...");
+        const fileName = `${Date.now()}_${imageFile.name}`;
+        const { error: uploadError } = await supabase.storage
+          .from("recipe-images")
+          .upload(fileName, imageFile);
+        if (uploadError) throw uploadError;
+        
+        const { data: urlData } = supabase.storage
+          .from("recipe-images")
+          .getPublicUrl(fileName);
+        imageUrl = urlData.publicUrl;
+      }
+
+      const body = {
+        title: updatedRecipe.title,
+        description: updatedRecipe.description,
+        imageUrl,
+        category: updatedRecipe.category,
+        cookingTime: updatedRecipe.cookingTime,
+        difficulty: updatedRecipe.difficulty,
+        ingredients: updatedRecipe.ingredients,
+        instructions: updatedRecipe.instructions
+      };
+
+      const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL;
+      const supabaseKey = import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      
+      console.log("RecipeDetail: Sending PATCH request...");
+      const response = await fetch(`${supabaseUrl}/rest/v1/recipes?id=eq.${recipeId}`, {
+        method: 'PATCH',
+        headers: {
+          'apikey': supabaseKey,
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation'
+        },
+        body: JSON.stringify(body)
+      });
+
+      const responseText = await response.text();
+      console.log("RecipeDetail: Status:", response.status, "Body:", responseText);
+
+      if (response.ok) {
+        const data = responseText ? JSON.parse(responseText) : [];
+        if (Array.isArray(data) && data.length > 0) {
+          console.log("RecipeDetail: Update successful");
+          await fetchRecipe();
+        } else {
+          console.error("RecipeDetail: Update failed. RLS policy might be blocking this change.");
+          alert("Update failed: No rows were modified. Please check your Supabase RLS policies to ensure admins have 'UPDATE' permissions on the recipes table.");
+        }
+      } else {
+        throw new Error(responseText || "Failed to update");
+      }
+    } catch (err) {
+      console.error("Failed to update recipe:", err);
+      alert("Error: " + (err instanceof Error ? err.message : String(err)));
+    }
+  };
 
   const handleDelete = async () => {
     if (!confirm("Are you sure you want to delete this recipe?")) return;
@@ -101,17 +174,25 @@ export function RecipeDetail({ recipeId, onBack, onDeleted }: RecipeDetailProps)
     try {
       if (recipe?.imageUrl) {
         const urlParts = recipe.imageUrl.split("/");
-        const fileName = urlParts.slice(-2).join("/");
+        const fileName = urlParts.slice(-1)[0];
         await supabase.storage.from("recipe-images").remove([fileName]);
       }
 
-      const { error } = await supabase
-        .from("recipes")
-        .delete()
-        .eq("id", recipeId);
+      const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL;
+      const supabaseKey = import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      const { data: { session } } = await supabase.auth.getSession();
+      const accessToken = session?.access_token || supabaseKey;
 
-      if (error) throw error;
-      onDeleted();
+      const response = await fetch(`${supabaseUrl}/rest/v1/recipes?id=eq.${recipeId}`, {
+        method: 'DELETE',
+        headers: {
+          'apikey': supabaseKey,
+          'Authorization': `Bearer ${accessToken}`,
+        }
+      });
+
+      if (!response.ok) throw new Error("Failed to delete recipe");
+      navigate("/");
     } catch (err) {
       console.error("Failed to delete recipe:", err);
       alert("Failed to delete recipe");
@@ -122,56 +203,52 @@ export function RecipeDetail({ recipeId, onBack, onDeleted }: RecipeDetailProps)
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        <div className="animate-pulse space-y-4">
-          <div className="h-6 w-24 bg-muted rounded" />
-          <div className="h-64 w-full bg-muted rounded-xl" />
-          <div className="h-8 w-2/3 bg-muted rounded" />
-          <div className="h-4 w-full bg-muted rounded" />
-        </div>
+      <div className="animate-pulse space-y-4">
+        <div className="h-6 w-24 bg-muted rounded" />
+        <div className="h-64 w-full bg-muted rounded-xl" />
+        <div className="h-8 w-2/3 bg-muted rounded" />
+        <div className="h-4 w-full bg-muted rounded" />
       </div>
     );
   }
 
-  if (error) {
+  if (error || !recipe) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        <button
-          onClick={onBack}
-          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 transition-colors"
+      <div>
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 transition-colors cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to recipes
-        </button>
+        </Link>
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-lg text-muted-foreground">{error}</p>
-            <button
-              onClick={onBack}
-              className="text-primary hover:underline mt-4 inline-block"
+            <p className="text-lg text-muted-foreground">{error || "Recipe not found"}</p>
+            <Link
+              to="/"
+              className="text-primary hover:underline mt-4 inline-block cursor-pointer"
             >
               Go back home
-            </button>
+            </Link>
           </CardContent>
         </Card>
       </div>
     );
   }
 
-  if (!recipe) return null;
-
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
-      <button
-        onClick={onBack}
-        className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 transition-colors"
+    <div>
+      <Link
+        to="/"
+        className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 transition-colors cursor-pointer"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to recipes
-      </button>
+      </Link>
 
       {recipe.imageUrl && (
-        <div className="w-full h-64 md:h-96 rounded-xl overflow-hidden mb-8 bg-muted">
+        <div className="w-full h-64 md:h-96 rounded-xl overflow-hidden mb-8 bg-muted border">
           <img
             src={recipe.imageUrl}
             alt={recipe.title}
@@ -193,7 +270,34 @@ export function RecipeDetail({ recipeId, onBack, onDeleted }: RecipeDetailProps)
         </Badge>
       </div>
 
-      <h1 className="text-4xl font-bold tracking-tight mb-4">{recipe.title}</h1>
+      <div className="flex items-center justify-between gap-4 mb-4">
+        <h1 className="text-4xl font-bold tracking-tight">{recipe.title}</h1>
+        {authLoading ? (
+           <div className="h-10 w-24 animate-pulse bg-muted rounded-md" />
+        ) : isAdmin ? (
+          <div className="flex gap-2">
+            <AddRecipeForm
+              onSubmit={handleUpdate}
+              initialData={recipe}
+              titleOverride="Edit Recipe"
+              trigger={
+                <Button variant="outline" size="icon" className="h-10 w-10">
+                  <Edit className="h-5 w-5" />
+                </Button>
+              }
+            />
+            <Button
+              variant="destructive"
+              size="icon"
+              onClick={handleDelete}
+              disabled={deleting}
+              className="h-10 w-10"
+            >
+              <Trash2 className="h-5 w-5" />
+            </Button>
+          </div>
+        ) : null}
+      </div>
 
       {recipe.description && (
         <p className="text-lg text-muted-foreground mb-8">{recipe.description}</p>
@@ -242,20 +346,6 @@ export function RecipeDetail({ recipeId, onBack, onDeleted }: RecipeDetailProps)
           </CardContent>
         </Card>
       </div>
-
-      {isAdmin && (
-        <div className="flex justify-end">
-          <Button
-            variant="destructive"
-            onClick={handleDelete}
-            disabled={deleting}
-            className="gap-2"
-          >
-            <Trash2 className="h-4 w-4" />
-            {deleting ? "Deleting..." : "Delete Recipe"}
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

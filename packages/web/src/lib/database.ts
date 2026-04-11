@@ -14,7 +14,7 @@ export interface Database {
           difficulty: "easy" | "medium" | "hard";
           ingredients: { name: string; quantity?: string }[];
           instructions: string[];
-          createdAt: string;
+          created_at: string;
         };
         Insert: {
           id?: string;
@@ -26,7 +26,7 @@ export interface Database {
           difficulty: "easy" | "medium" | "hard";
           ingredients: { name: string; quantity?: string }[];
           instructions: string[];
-          createdAt?: string;
+          created_at?: string;
         };
         Update: {
           id?: string;
@@ -38,7 +38,7 @@ export interface Database {
           difficulty?: "easy" | "medium" | "hard";
           ingredients?: { name: string; quantity?: string }[];
           instructions?: string[];
-          createdAt?: string;
+          created_at?: string;
         };
       };
       profiles: {

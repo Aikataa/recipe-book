@@ -20,38 +20,61 @@ CREATE TABLE IF NOT EXISTS public.recipes (
 -- Enable RLS
 ALTER TABLE public.recipes ENABLE ROW LEVEL SECURITY;
 
--- Public read access
+-- Drop existing policies
+DROP POLICY IF EXISTS "Anyone can read recipes" ON public.recipes;
+DROP POLICY IF EXISTS "Admin can insert recipes" ON public.recipes;
+DROP POLICY IF EXISTS "Admin can update recipes" ON public.recipes;
+DROP POLICY IF EXISTS "Admin can delete recipes" ON public.recipes;
+
+-- 1. Public read access (Anonymous & Authenticated)
 CREATE POLICY "Anyone can read recipes"
   ON public.recipes FOR SELECT
   TO public
   USING (true);
 
--- Allow authenticated users to insert/update/delete (role check done in frontend)
-CREATE POLICY "Auth can insert recipes"
+-- 2. Admin only write access (Authenticated + Role Check)
+CREATE POLICY "Admin can insert recipes"
   ON public.recipes FOR INSERT
   TO authenticated
-  WITH CHECK (true);
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND role = 'admin'
+    )
+  );
 
-CREATE POLICY "Auth can update recipes"
+CREATE POLICY "Admin can update recipes"
   ON public.recipes FOR UPDATE
   TO authenticated
-  USING (true)
-  WITH CHECK (true);
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND role = 'admin'
+    )
+  );
 
-CREATE POLICY "Auth can delete recipes"
+CREATE POLICY "Admin can delete recipes"
   ON public.recipes FOR DELETE
   TO authenticated
-  USING (true);
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND role = 'admin'
+    )
+  );
 
 -- ============================================
 -- PROFILES TABLE (User Metadata)
 -- ============================================
--- Drop ALL existing policies on profiles table to fix recursion
-DROP POLICY IF EXISTS "Public can view profiles" ON public.profiles;
-DROP POLICY IF EXISTS "Only admin can modify profiles" ON public.profiles;
-DROP POLICY IF EXISTS "Anyone can read profiles" ON public.profiles;
+CREATE TABLE IF NOT EXISTS public.profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  role TEXT DEFAULT 'user' CHECK (role IN ('admin', 'user')),
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
 
--- Recreate table (will fail if exists, so just add policies)
+-- Enable RLS
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
 -- Allow anyone to read profiles
@@ -74,65 +97,9 @@ CREATE TRIGGER on_auth_user_created
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
 -- ============================================
--- RECIPES TABLE (already exists - just add RLS)
+-- PERMISSIONS (Required after dropping schema)
 -- ============================================
-ALTER TABLE public.recipes ENABLE ROW LEVEL SECURITY;
-
--- Public read access
-CREATE POLICY "Anyone can read recipes"
-  ON public.recipes FOR SELECT
-  TO public
-  USING (true);
-
--- Admin only insert/update/delete
-CREATE POLICY "Admin can insert recipes"
-  ON public.recipes FOR INSERT
-  TO public
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.profiles
-      WHERE id = auth.uid() AND role = 'admin'
-    )
-  );
-
-CREATE POLICY "Admin can update recipes"
-  ON public.recipes FOR UPDATE
-  TO public
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.profiles
-      WHERE id = auth.uid() AND role = 'admin'
-    )
-  )
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.profiles
-      WHERE id = auth.uid() AND role = 'admin'
-    )
-  );
-
-CREATE POLICY "Admin can delete recipes"
-  ON public.recipes FOR DELETE
-  TO public
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.profiles
-      WHERE id = auth.uid() AND role = 'admin'
-    )
-  );
-
--- ============================================
--- CREATE ADMIN USER
--- ============================================
--- 1. Create user in Supabase Dashboard: Authentication > Users > Add User
--- 2. Enter email and a temporary password
--- 3. Run this SQL to make them admin (replace with actual email):
-
-UPDATE public.profiles
-SET role = 'admin'
-WHERE email = 'your-admin-email@example.com';
-
--- Or if you know the user ID:
--- UPDATE public.profiles
--- SET role = 'admin'
--- WHERE id = 'user-uuid-here';
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;

@@ -20,7 +20,7 @@ export async function signIn(email: string, password: string) {
       .from("profiles")
       .select("id, email, role")
       .eq("id", data.user.id)
-      .single();
+      .maybeSingle();
 
     return { user: data.user, profile };
   }

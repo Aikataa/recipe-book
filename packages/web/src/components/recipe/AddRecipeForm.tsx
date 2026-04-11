@@ -1,15 +1,28 @@
-import { useState, useRef } from "react";
-import { Plus, X, ImageIcon } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { Plus, X, ImageIcon, GripVertical } from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { restrictToVerticalAxis, restrictToParentElement } from "@dnd-kit/modifiers";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 interface Ingredient {
   name: string;
@@ -19,6 +32,8 @@ interface Ingredient {
 interface AddRecipeFormProps {
   onSubmit: (recipe: NewRecipe, imageFile: File | null) => Promise<void>;
   trigger?: React.ReactNode;
+  initialData?: NewRecipe;
+  titleOverride?: string;
 }
 
 export interface NewRecipe {
@@ -32,7 +47,62 @@ export interface NewRecipe {
   instructions: string[];
 }
 
-export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
+interface SortableInstructionProps {
+  id: string;
+  index: number;
+  step: string;
+  onRemove: (index: number) => void;
+}
+
+function SortableInstruction({ id, index, step, onRemove }: SortableInstructionProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 50 : 0,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={cn(
+        "flex gap-3 p-2 rounded-md bg-muted/50 touch-none",
+        isDragging && "shadow-lg border-primary/50 border"
+      )}
+    >
+      <div
+        {...attributes}
+        {...listeners}
+        className="flex-shrink-0 flex items-center cursor-grab active:cursor-grabbing px-1"
+      >
+        <GripVertical className="h-4 w-4 text-muted-foreground opacity-50" />
+      </div>
+      <span className="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full bg-primary text-primary-foreground font-bold text-xs mt-0.5">
+        {index + 1}
+      </span>
+      <span className="flex-1 text-sm">{step}</span>
+      <button
+        type="button"
+        onClick={() => onRemove(index)}
+        className="text-muted-foreground hover:text-destructive self-start mt-1 cursor-pointer"
+      >
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+export function AddRecipeForm({ onSubmit, trigger, initialData, titleOverride }: AddRecipeFormProps) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -48,6 +118,47 @@ export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
   const [instructions, setInstructions] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Sync state when initialData changes or dialog opens
+  useEffect(() => {
+    if (open) {
+      setTitle(initialData?.title || "");
+      setDescription(initialData?.description || "");
+      setImagePreview(initialData?.imageUrl || null);
+      setImageFile(null);
+      setCategory(initialData?.category || "dinner");
+      setCookingTime(initialData?.cookingTime?.toString() || "");
+      setDifficulty(initialData?.difficulty || "medium");
+      setIngredients(initialData?.ingredients || []);
+      setInstructions(initialData?.instructions || []);
+      setIngredientName("");
+      setIngredientQuantity("");
+      setInstructionInput("");
+    }
+  }, [open, initialData]);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (over && active.id !== over.id) {
+      setInstructions((items) => {
+        const oldIndex = items.indexOf(active.id as string);
+        const newIndex = items.indexOf(over.id as string);
+        return arrayMove(items, oldIndex, newIndex);
+      });
+    }
+  };
 
   const resetForm = () => {
     setTitle("");
@@ -123,7 +234,7 @@ export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
         {
           title,
           description,
-          imageUrl: "",
+          imageUrl: initialData?.imageUrl || "",
           category,
           cookingTime: parseInt(cookingTime),
           difficulty,
@@ -132,7 +243,6 @@ export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
         },
         imageFile
       );
-      resetForm();
       setOpen(false);
     } finally {
       setIsSubmitting(false);
@@ -153,7 +263,10 @@ export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add New Recipe</DialogTitle>
+          <DialogTitle>{titleOverride || "Add New Recipe"}</DialogTitle>
+          <DialogDescription className="sr-only">
+            Fill out the form below to {titleOverride ? "update the" : "create a new"} recipe.
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -313,7 +426,7 @@ export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
                     <button
                       type="button"
                       onClick={() => handleRemoveIngredient(index)}
-                      className="text-muted-foreground hover:text-destructive"
+                      className="text-muted-foreground hover:text-destructive cursor-pointer"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -342,20 +455,29 @@ export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
               </Button>
             </div>
             {instructions.length > 0 && (
-              <ol className="list-decimal list-inside space-y-1 mt-2 text-sm">
-                {instructions.map((step, index) => (
-                  <li key={index} className="flex items-center gap-2">
-                    <span>{step}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveInstruction(index)}
-                      className="text-muted-foreground hover:text-destructive"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </li>
-                ))}
-              </ol>
+              <div className="space-y-2 mt-2">
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleDragEnd}
+                  modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+                >
+                  <SortableContext
+                    items={instructions}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {instructions.map((step, index) => (
+                      <SortableInstruction
+                        key={step}
+                        id={step}
+                        index={index}
+                        step={step}
+                        onRemove={handleRemoveInstruction}
+                      />
+                    ))}
+                  </SortableContext>
+                </DndContext>
+              </div>
             )}
           </div>
 
