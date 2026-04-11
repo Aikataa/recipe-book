@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Plus } from "lucide-react";
+import { useState, useRef } from "react";
+import { Plus, X, ImageIcon } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -10,10 +10,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { X } from "lucide-react";
+
+interface Ingredient {
+  name: string;
+  quantity?: string;
+}
 
 interface AddRecipeFormProps {
-  onSubmit: (recipe: NewRecipe) => void;
+  onSubmit: (recipe: NewRecipe, imageFile: File | null) => Promise<void>;
   trigger?: React.ReactNode;
 }
 
@@ -24,7 +28,7 @@ export interface NewRecipe {
   category: "breakfast" | "lunch" | "dinner" | "dessert" | "snack";
   cookingTime: number;
   difficulty: "easy" | "medium" | "hard";
-  ingredients: string[];
+  ingredients: Ingredient[];
   instructions: string[];
 }
 
@@ -32,32 +36,65 @@ export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [category, setCategory] = useState<NewRecipe["category"]>("dinner");
   const [cookingTime, setCookingTime] = useState("");
   const [difficulty, setDifficulty] = useState<NewRecipe["difficulty"]>("medium");
-  const [ingredientInput, setIngredientInput] = useState("");
-  const [ingredients, setIngredients] = useState<string[]>([]);
+  const [ingredientName, setIngredientName] = useState("");
+  const [ingredientQuantity, setIngredientQuantity] = useState("");
+  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [instructionInput, setInstructionInput] = useState("");
   const [instructions, setInstructions] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const resetForm = () => {
     setTitle("");
     setDescription("");
-    setImageUrl("");
+    setImageFile(null);
+    setImagePreview(null);
     setCategory("dinner");
     setCookingTime("");
     setDifficulty("medium");
     setIngredients([]);
+    setIngredientName("");
+    setIngredientQuantity("");
     setInstructionInput("");
     setInstructions([]);
   };
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setImageFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setImageFile(null);
+    setImagePreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
   const handleAddIngredient = () => {
-    if (ingredientInput.trim()) {
-      setIngredients([...ingredients, ingredientInput.trim()]);
-      setIngredientInput("");
+    if (ingredientName.trim()) {
+      setIngredients([
+        ...ingredients,
+        {
+          name: ingredientName.trim(),
+          quantity: ingredientQuantity.trim() || undefined,
+        },
+      ]);
+      setIngredientName("");
+      setIngredientQuantity("");
     }
   };
 
@@ -82,16 +119,19 @@ export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
 
     setIsSubmitting(true);
     try {
-      await onSubmit({
-        title,
-        description,
-        imageUrl,
-        category,
-        cookingTime: parseInt(cookingTime),
-        difficulty,
-        ingredients,
-        instructions,
-      });
+      await onSubmit(
+        {
+          title,
+          description,
+          imageUrl: "",
+          category,
+          cookingTime: parseInt(cookingTime),
+          difficulty,
+          ingredients,
+          instructions,
+        },
+        imageFile
+      );
       resetForm();
       setOpen(false);
     } finally {
@@ -145,16 +185,46 @@ export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="imageUrl" className="text-sm font-medium">
-              Image URL
-            </label>
-            <Input
-              id="imageUrl"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="https://example.com/image.jpg"
-              type="url"
+            <label className="text-sm font-medium">Photo</label>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageChange}
+              className="hidden"
+              id="image-upload"
             />
+            {imagePreview ? (
+              <div className="relative w-full h-48 rounded-lg overflow-hidden border">
+                <img
+                  src={imagePreview}
+                  alt="Preview"
+                  className="w-full h-full object-cover"
+                />
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="icon"
+                  className="absolute top-2 right-2 h-8 w-8"
+                  onClick={handleRemoveImage}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ) : (
+              <label
+                htmlFor="image-upload"
+                className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed rounded-lg cursor-pointer hover:bg-muted/50 transition-colors"
+              >
+                <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                  <ImageIcon className="h-12 w-12 text-muted-foreground mb-2" />
+                  <p className="mb-2 text-sm text-muted-foreground">
+                    <span className="font-semibold">Click to upload</span> or drag and drop
+                  </p>
+                  <p className="text-xs text-muted-foreground">PNG, JPG, GIF up to 10MB</p>
+                </div>
+              </label>
+            )}
           </div>
 
           <div className="grid grid-cols-3 gap-4">
@@ -212,9 +282,15 @@ export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
             <label className="text-sm font-medium">Ingredients</label>
             <div className="flex gap-2">
               <Input
-                value={ingredientInput}
-                onChange={(e) => setIngredientInput(e.target.value)}
-                placeholder="Add ingredient"
+                value={ingredientQuantity}
+                onChange={(e) => setIngredientQuantity(e.target.value)}
+                placeholder="Qty (e.g., 2 cups)"
+                className="w-32"
+              />
+              <Input
+                value={ingredientName}
+                onChange={(e) => setIngredientName(e.target.value)}
+                placeholder="Ingredient name"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -227,18 +303,21 @@ export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
               </Button>
             </div>
             {ingredients.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-2">
+              <div className="space-y-2 mt-2">
                 {ingredients.map((ing, index) => (
-                  <Badge key={index} variant="secondary" className="pr-1">
-                    {ing}
+                  <div key={index} className="flex items-center justify-between p-2 rounded-md bg-muted/50">
+                    <span>
+                      {ing.quantity && <span className="font-medium mr-2">{ing.quantity}</span>}
+                      <span>{ing.name}</span>
+                    </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveIngredient(index)}
-                      className="ml-1 hover:text-destructive"
+                      className="text-muted-foreground hover:text-destructive"
                     >
-                      <X className="h-3 w-3" />
+                      <X className="h-4 w-4" />
                     </button>
-                  </Badge>
+                  </div>
                 ))}
               </div>
             )}
@@ -289,7 +368,7 @@ export function AddRecipeForm({ onSubmit, trigger }: AddRecipeFormProps) {
               Cancel
             </Button>
             <Button type="submit" disabled={!isValid || isSubmitting}>
-              {isSubmitting ? "Saving..." : "Save Recipe"}
+              {isSubmitting ? "Uploading..." : "Save Recipe"}
             </Button>
           </div>
         </form>

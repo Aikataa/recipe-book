@@ -9,25 +9,27 @@
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^6.1.5",
     "@astrojs/react": "^4.2.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "firebase": "^11.4.0",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "tailwind-merge": "^3.0.1",
-    "lucide-react": "^0.474.0",
+    "@radix-ui/react-dialog": "^1.1.6",
     "@radix-ui/react-select": "^2.1.6",
     "@radix-ui/react-separator": "^1.1.2",
     "@radix-ui/react-slot": "^1.1.2",
-    "@radix-ui/react-dialog": "^1.1.6"
+    "@supabase/supabase-js": "^2.103.0",
+    "astro": "^6.1.5",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "dotenv": "^17.4.1",
+    "firebase": "^11.4.0",
+    "lucide-react": "^0.474.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwind-merge": "^3.0.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
     "@types/react": "^18.3.1",
     "@types/react-dom": "^18.3.1",
     "tailwindcss": "^4.0.0",
-    "@tailwindcss/vite": "^4.0.0",
     "typescript": "^5.7.3"
   }
 }

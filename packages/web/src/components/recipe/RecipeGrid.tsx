@@ -1,5 +1,10 @@
 import { RecipeCard } from "./RecipeCard";
 
+type Ingredient = {
+  name: string;
+  quantity?: string;
+};
+
 type Recipe = {
   id: string;
   title: string;
@@ -8,16 +13,17 @@ type Recipe = {
   category: "breakfast" | "lunch" | "dinner" | "dessert" | "snack";
   cookingTime: number;
   difficulty: "easy" | "medium" | "hard";
-  ingredients: string[];
+  ingredients: Ingredient[];
   instructions: string[];
-  createdAt: { seconds: number; nanoseconds: number } | Date;
+  created_at: string;
 };
 
 interface RecipeGridProps {
   recipes: Recipe[];
+  onRecipeClick?: (id: string) => void;
 }
 
-export function RecipeGrid({ recipes }: RecipeGridProps) {
+export function RecipeGrid({ recipes, onRecipeClick }: RecipeGridProps) {
   if (recipes.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
@@ -30,7 +36,11 @@ export function RecipeGrid({ recipes }: RecipeGridProps) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
       {recipes.map((recipe) => (
-        <RecipeCard key={recipe.id} recipe={recipe} />
+        <RecipeCard
+          key={recipe.id}
+          recipe={recipe}
+          onClick={() => onRecipeClick?.(recipe.id)}
+        />
       ))}
     </div>
   );

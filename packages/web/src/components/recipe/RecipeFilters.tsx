@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Separator } from "@/components/ui/separator";
 
 type Category = "breakfast" | "lunch" | "dinner" | "dessert" | "snack";
@@ -24,6 +25,9 @@ interface RecipeFiltersProps {
   onDifficultyChange: (value: Difficulty | "all") => void;
   cookingTime: CookingTimeFilter;
   onCookingTimeChange: (value: CookingTimeFilter) => void;
+  selectedIngredients: string[];
+  onIngredientsChange: (value: string[]) => void;
+  availableIngredients: string[];
   sort: SortOption;
   onSortChange: (value: SortOption) => void;
   totalResults: number;
@@ -40,6 +44,9 @@ export function RecipeFilters({
   onDifficultyChange,
   cookingTime,
   onCookingTimeChange,
+  selectedIngredients,
+  onIngredientsChange,
+  availableIngredients,
   sort,
   onSortChange,
   totalResults,
@@ -127,6 +134,15 @@ export function RecipeFilters({
             <SelectItem value="hard">Hard</SelectItem>
           </SelectContent>
         </Select>
+
+        <div className="w-[200px]">
+          <MultiSelect
+            options={availableIngredients}
+            selected={selectedIngredients}
+            onChange={onIngredientsChange}
+            placeholder="Filter by ingredients"
+          />
+        </div>
 
         <Select
           value={sort}

@@ -1,5 +1,5 @@
-import { useState, useCallback } from "react";
-import { Plus } from "lucide-react";
+import { useState, useCallback, useEffect } from "react";
+import { Plus, LogIn, LogOut } from "lucide-react";
 import { useRecipes } from "@/hooks/useRecipes";
 import {
   RecipeFilters,
@@ -7,8 +7,12 @@ import {
   RecipeGridSkeleton,
   Pagination,
 } from "@/components/recipe";
+import { RecipeDetail } from "./recipe/RecipeDetail";
 import { AddRecipeForm, type NewRecipe } from "./recipe/AddRecipeForm";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { supabase } from "@/lib/supabase";
+import type { User } from "@supabase/supabase-js";
 
 type Category = "breakfast" | "lunch" | "dinner" | "dessert" | "snack";
 type Difficulty = "easy" | "medium" | "hard";
@@ -20,25 +24,108 @@ export function RecipeApp() {
   const [category, setCategory] = useState<Category | "all">("all");
   const [difficulty, setDifficulty] = useState<Difficulty | "all">("all");
   const [cookingTime, setCookingTime] = useState<CookingTimeFilter>("all");
+  const [selectedIngredients, setSelectedIngredients] = useState<string[]>([]);
   const [sort, setSort] = useState<SortOption>("newest");
   const [currentPage, setCurrentPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  const { recipes, totalCount, totalPages, loading, error } = useRecipes({
+  const { recipes, allIngredients, totalCount, totalPages, loading, initiallyLoaded, error } = useRecipes({
     search,
     category,
     difficulty,
     cookingTime,
+    selectedIngredients,
     sort,
     currentPage,
     refreshKey,
   });
+
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      setUser(session?.user ?? null);
+      if (session?.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", session.user.id)
+          .single();
+        setIsAdmin(profile?.role === "admin");
+      } else {
+        setIsAdmin(false);
+      }
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      setUser(session?.user ?? null);
+      if (session?.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", session.user.id)
+          .single();
+        setIsAdmin(profile?.role === "admin");
+      } else {
+        setIsAdmin(false);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError("");
+    setIsLoggingIn(true);
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: loginEmail,
+        password: loginPassword,
+      });
+      if (authError) throw authError;
+      if (data.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", data.user.id)
+          .single();
+        if (profile?.role !== "admin") {
+          setLoginError("You are not authorized to access admin features");
+          await supabase.auth.signOut();
+          setUser(null);
+          setIsAdmin(false);
+        } else {
+          setShowLogin(false);
+          setLoginEmail("");
+          setLoginPassword("");
+        }
+      }
+    } catch (err: any) {
+      setLoginError(err.message || "Login failed");
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setUser(null);
+    setIsAdmin(false);
+  };
 
   const handleClearFilters = () => {
     setSearch("");
     setCategory("all");
     setDifficulty("all");
     setCookingTime("all");
+    setSelectedIngredients([]);
     setSort("newest");
     setCurrentPage(1);
   };
@@ -47,21 +134,35 @@ export function RecipeApp() {
     search !== "" ||
     category !== "all" ||
     difficulty !== "all" ||
-    cookingTime !== "all";
+    cookingTime !== "all" ||
+    selectedIngredients.length > 0;
 
   const handleFilterChange = () => {
     setCurrentPage(1);
   };
 
-  const handleAddRecipe = useCallback(async (recipe: NewRecipe) => {
+  const handleAddRecipe = useCallback(async (recipe: NewRecipe, imageFile: File | null) => {
     try {
-      const { collection, addDoc, serverTimestamp } = await import("firebase/firestore");
-      const { db } = await import("@/lib/firebase");
+      let imageUrl = "";
 
-      await addDoc(collection(db, "recipes"), {
+      if (imageFile) {
+        const fileName = `${Date.now()}_${imageFile.name}`;
+        const { data, error: uploadError } = await supabase.storage
+          .from("recipe-images")
+          .upload(fileName, imageFile);
+        if (uploadError) throw uploadError;
+        const { data: urlData } = supabase.storage
+          .from("recipe-images")
+          .getPublicUrl(fileName);
+        imageUrl = urlData.publicUrl;
+      }
+
+      const { error: insertError } = await supabase.from("recipes").insert({
         ...recipe,
-        createdAt: serverTimestamp(),
+        imageUrl,
       });
+
+      if (insertError) throw insertError;
 
       setRefreshKey((k) => k + 1);
     } catch (err) {
@@ -69,6 +170,21 @@ export function RecipeApp() {
       throw err;
     }
   }, []);
+
+  const handleRecipeDeleted = () => {
+    setSelectedRecipeId(null);
+    setRefreshKey((k) => k + 1);
+  };
+
+  if (selectedRecipeId) {
+    return (
+      <RecipeDetail
+        recipeId={selectedRecipeId}
+        onBack={() => setSelectedRecipeId(null)}
+        onDeleted={handleRecipeDeleted}
+      />
+    );
+  }
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl">
@@ -79,16 +195,80 @@ export function RecipeApp() {
             Discover delicious recipes from around the world
           </p>
         </div>
-        <AddRecipeForm
-          onSubmit={handleAddRecipe}
-          trigger={
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Recipe
+        <div className="flex items-center gap-2">
+          {isAdmin ? (
+            <>
+              <AddRecipeForm
+                onSubmit={handleAddRecipe}
+                trigger={
+                  <Button>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Recipe
+                  </Button>
+                }
+              />
+              <Button variant="outline" onClick={handleLogout}>
+                <LogOut className="h-4 w-4 mr-2" />
+                Logout
+              </Button>
+            </>
+          ) : (
+            <Button variant="outline" onClick={() => setShowLogin(true)}>
+              <LogIn className="h-4 w-4 mr-2" />
+              Login
             </Button>
-          }
-        />
+          )}
+        </div>
       </header>
+
+      {showLogin && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-background p-6 rounded-lg w-full max-w-md">
+            <h2 className="text-xl font-semibold mb-4">Admin Login</h2>
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label htmlFor="login-email" className="text-sm font-medium">
+                  Email
+                </label>
+                <Input
+                  id="login-email"
+                  type="email"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="login-password" className="text-sm font-medium">
+                  Password
+                </label>
+                <Input
+                  id="login-password"
+                  type="password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  required
+                />
+              </div>
+              {loginError && (
+                <p className="text-sm text-destructive">{loginError}</p>
+              )}
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowLogin(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isLoggingIn}>
+                  {isLoggingIn ? "Logging in..." : "Login"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <RecipeFilters
         search={search}
@@ -111,6 +291,12 @@ export function RecipeApp() {
           setCookingTime(v);
           handleFilterChange();
         }}
+        selectedIngredients={selectedIngredients}
+        onIngredientsChange={(v) => {
+          setSelectedIngredients(v);
+          handleFilterChange();
+        }}
+        availableIngredients={allIngredients}
         sort={sort}
         onSortChange={(v) => {
           setSort(v);
@@ -121,15 +307,16 @@ export function RecipeApp() {
         hasActiveFilters={hasActiveFilters}
       />
 
-      {error && (
-        <div className="bg-destructive/10 text-destructive p-4 rounded-lg mt-6">
-          {error}
-        </div>
-      )}
-
       <div className="mt-8">
-        {loading ? (
+        {!initiallyLoaded ? (
           <RecipeGridSkeleton count={8} />
+        ) : error ? (
+          <div className="text-center py-12">
+            <p className="text-lg text-destructive mb-4">{error}</p>
+            <Button variant="outline" onClick={() => window.location.reload()}>
+              Retry
+            </Button>
+          </div>
         ) : recipes.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-lg text-muted-foreground mb-4">
@@ -149,11 +336,11 @@ export function RecipeApp() {
             )}
           </div>
         ) : (
-          <RecipeGrid recipes={recipes} />
+          <RecipeGrid recipes={recipes} onRecipeClick={setSelectedRecipeId} />
         )}
       </div>
 
-      {!loading && recipes.length > 0 && (
+      {initiallyLoaded && !loading && recipes.length > 0 && (
         <div className="mt-8">
           <Pagination
             currentPage={currentPage}
